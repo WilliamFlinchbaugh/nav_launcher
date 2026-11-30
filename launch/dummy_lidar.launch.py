@@ -1,8 +1,9 @@
 import os
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
-from launch.substitutions import LaunchConfiguration
+from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node
+from launch_ros.substitutions import FindPackageShare
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from ament_index_python.packages import get_package_share_directory
 
@@ -10,7 +11,7 @@ def generate_launch_description():
     # Arguments
     pcd_path_arg = DeclareLaunchArgument(
         'pcd_path',
-        default_value='/home/willi/nav_test_ws/resources/pcd_out_000004.pcd',
+        default_value='/home/willi/nav_test_ws/resources/frame_000016.pcd',
         description='Path to .pcd pointcloud to publish'
     )
     pcd_path = LaunchConfiguration('pcd_path')
@@ -82,11 +83,15 @@ def generate_launch_description():
     )
     
     # Rviz
+    rviz_config_file = PathJoinSubstitution(
+        [FindPackageShare("nav_launcher"), "rviz", "config.rviz"]
+    )
     rviz_node = Node(
-        package='rviz2',
-        executable='rviz2',
-        name='rviz2',
-        arguments=['-d', os.path.join(get_package_share_directory('nav2_bringup'), 'rviz', 'nav2_default_view.rviz')]
+        package="rviz2",
+        executable="rviz2",
+        name="rviz2",
+        output="screen",
+        arguments=["-d", rviz_config_file],
     )
     
     # Dummy Lidar

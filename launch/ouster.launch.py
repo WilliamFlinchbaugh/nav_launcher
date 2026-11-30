@@ -1,20 +1,13 @@
 import os
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
-from launch.substitutions import LaunchConfiguration
+from launch.actions import IncludeLaunchDescription
+from launch.substitutions import PathJoinSubstitution
 from launch_ros.actions import Node
+from launch_ros.substitutions import FindPackageShare
 from launch.launch_description_sources import PythonLaunchDescriptionSource, AnyLaunchDescriptionSource
 from ament_index_python.packages import get_package_share_directory
 
 def generate_launch_description():
-    # Arguments
-    sensor_hostname_arg = DeclareLaunchArgument(
-        'sensor_hostname',
-        default_value='192.168.1.100',
-        description='The hostname or IP address for the Ouster sensor'
-    )
-    sensor_hostname = LaunchConfiguration('sensor_hostname')
-    
     # Dummy Static Transforms
     tf_map_odom = Node(
         package='tf2_ros', 
@@ -82,11 +75,15 @@ def generate_launch_description():
     )
     
     # Rviz
+    rviz_config_file = PathJoinSubstitution(
+        [FindPackageShare("nav_launcher"), "rviz", "config.rviz"]
+    )
     rviz_node = Node(
-        package='rviz2',
-        executable='rviz2',
-        name='rviz2',
-        arguments=['-d', os.path.join(get_package_share_directory('nav2_bringup'), 'rviz', 'nav2_default_view.rviz')]
+        package="rviz2",
+        executable="rviz2",
+        name="rviz2",
+        output="screen",
+        arguments=["-d", rviz_config_file],
     )
 
     # Ouster Sensor
@@ -94,13 +91,12 @@ def generate_launch_description():
     ouster_node = IncludeLaunchDescription(
         AnyLaunchDescriptionSource(os.path.join(ouster_launch_dir, 'sensor.launch.xml')),
         launch_arguments={
-            'sensor_hostname': sensor_hostname,
+            'params_file': os.path.join(get_package_share_directory('nav_launcher'), 'config', 'driver_params.yaml'),
             'timestamp_mode': 'TIME_FROM_ROS_TIME'
         }.items()
     )
 
     return LaunchDescription([
-        sensor_hostname_arg,
         tf_map_odom,
         tf_odom_base,
         tf_base_os,
