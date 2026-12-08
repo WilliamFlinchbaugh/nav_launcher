@@ -3,12 +3,19 @@
 set -euo pipefail
 
 ROS_DISTRO="${ROS_DISTRO:-jazzy}"
-MODEL_PATH="${1:-$HOME/nav_test_ws/resources/centerpoint}"
+WS_ROOT="${NAV_TEST_WS_ROOT:-$HOME/nav_test_ws}"
+MODEL_PATH="${1:-$WS_ROOT/resources/centerpoint}"
 
-if [[ ! -f "$MODEL_PATH/pts_voxel_encoder.onnx" || ! -f "$MODEL_PATH/pts_backbone_neck_head.onnx" ]]; then
-  echo "ERROR: CenterPoint ONNX files not found in $MODEL_PATH" >&2
-  exit 1
-fi
+for required in \
+  pts_voxel_encoder.onnx \
+  pts_backbone_neck_head.onnx \
+  ml_package.param.yaml \
+  detection_class_remapper.param.yaml; do
+  if [[ ! -f "$MODEL_PATH/$required" ]]; then
+    echo "ERROR: missing CenterPoint model file: $MODEL_PATH/$required" >&2
+    exit 1
+  fi
+done
 
 # ROS setup scripts use optional variables and must not be sourced under set -u.
 set +u
@@ -27,8 +34,8 @@ export CUDACXX="$CUDA_TOOLKIT_ROOT/bin/nvcc"
 export PATH="$CUDA_TOOLKIT_ROOT/bin:$PATH"
 export CUDA_HOME="$CUDA_TOOLKIT_ROOT"
 for setup_file in \
-  "$HOME/nav_test_ws/install/setup.bash" \
-  "$HOME/nav_test_ws/install/autoware_lidar_centerpoint/share/autoware_lidar_centerpoint/local_setup.bash"; do
+  "$WS_ROOT/install/setup.bash" \
+  "$WS_ROOT/install/autoware_lidar_centerpoint/share/autoware_lidar_centerpoint/local_setup.bash"; do
   if [[ -f "$setup_file" ]]; then
     # shellcheck source=/dev/null
     source "$setup_file"

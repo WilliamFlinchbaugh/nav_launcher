@@ -3,27 +3,31 @@ import os
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import IncludeLaunchDescription
-from launch.launch_description_sources import AnyLaunchDescriptionSource, PythonLaunchDescriptionSource
+from launch.launch_description_sources import (
+    AnyLaunchDescriptionSource,
+    PythonLaunchDescriptionSource,
+)
 from launch.substitutions import PathJoinSubstitution
 from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
 from nav_launcher.centerpoint_launch import create_centerpoint_actions
 
+
 def generate_launch_description():
     # Dummy Static Transforms
     tf_map_odom = Node(
-        package='tf2_ros', 
-        executable='static_transform_publisher', 
+        package='tf2_ros',
+        executable='static_transform_publisher',
         arguments=['0', '0', '0', '0', '0', '0', 'map', 'odom']
     )
     tf_odom_base = Node(
-        package='tf2_ros', 
-        executable='static_transform_publisher', 
+        package='tf2_ros',
+        executable='static_transform_publisher',
         arguments=['0', '0', '0', '0', '0', '0', 'odom', 'base_link']
     )
     tf_base_os = Node(
-        package='tf2_ros', 
-        executable='static_transform_publisher', 
+        package='tf2_ros',
+        executable='static_transform_publisher',
         arguments=['0', '0', '0.6', '0', '0', '0', 'base_link', 'os_sensor']
     )
     tf_base_footprint = Node(
@@ -31,7 +35,7 @@ def generate_launch_description():
         executable='static_transform_publisher',
         arguments=['0', '0', '0', '0', '0', '0', 'base_link', 'base_footprint']
     )
-    
+
     # Convert generic point cloud into Autoware PointXYZIRC.
     xyzirc_converter = Node(
         package='nav_launcher',
@@ -65,7 +69,7 @@ def generate_launch_description():
             'output_frame': 'base_link'
         }]
     )
-    
+
     # Traversability Map
     traversability_node = Node(
         package='traversability_gridmap',
@@ -78,7 +82,8 @@ def generate_launch_description():
     )
 
     # Nav2 Stack
-    nav2_params_path = os.path.join(get_package_share_directory('nav_launcher'), 'config', 'nav2_params.yaml')
+    nav2_params_path = os.path.join(
+        get_package_share_directory('nav_launcher'), 'config', 'nav2_params.yaml')
     nav2_launch_dir = os.path.join(get_package_share_directory('nav2_bringup'), 'launch')
     nav2_node = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(os.path.join(nav2_launch_dir, 'navigation_launch.py')),
@@ -87,17 +92,17 @@ def generate_launch_description():
             'params_file': nav2_params_path
         }.items()
     )
-    
+
     # Rviz
     rviz_config_file = PathJoinSubstitution(
-        [FindPackageShare("nav_launcher"), "rviz", "config.rviz"]
+        [FindPackageShare('nav_launcher'), 'rviz', 'config.rviz']
     )
     rviz_node = Node(
-        package="rviz2",
-        executable="rviz2",
-        name="rviz2",
-        output="screen",
-        arguments=["-d", rviz_config_file],
+        package='rviz2',
+        executable='rviz2',
+        name='rviz2',
+        output='screen',
+        arguments=['-d', rviz_config_file],
     )
 
     # Ouster Sensor
@@ -105,7 +110,9 @@ def generate_launch_description():
     ouster_node = IncludeLaunchDescription(
         AnyLaunchDescriptionSource(os.path.join(ouster_launch_dir, 'sensor.launch.xml')),
         launch_arguments={
-            'params_file': os.path.join(get_package_share_directory('nav_launcher'), 'config', 'driver_params.yaml'),
+            'params_file': os.path.join(
+                get_package_share_directory('nav_launcher'), 'config',
+                'driver_params.yaml'),
             'timestamp_mode': 'TIME_FROM_ROS_TIME'
         }.items()
     )

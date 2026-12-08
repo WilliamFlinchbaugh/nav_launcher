@@ -4,7 +4,7 @@
 set -euo pipefail
 
 ROS_DISTRO="${ROS_DISTRO:-jazzy}"
-WS_ROOT="$HOME/nav_test_ws"
+WS_ROOT="${NAV_TEST_WS_ROOT:-$HOME/nav_test_ws}"
 
 for arg in "$@"; do
   case "$arg" in
@@ -12,7 +12,9 @@ for arg in "$@"; do
       cat <<'EOF'
 Usage: build_nav_stack.sh [--symlink-install]
 Builds only nav_launcher, nav_bag_control, and traversability_gridmap.
-Use --symlink-install only from a clean build tree.
+With --symlink-install, cleans only those packages' build/install directories,
+then passes --symlink-install to colcon. Other workspace installs, including
+Autoware/CenterPoint, are preserved.
 EOF
       exit 0 ;;
     --symlink-install) SYMLINK_INSTALL=true ;;
@@ -30,8 +32,17 @@ set -u
 cd "$WS_ROOT"
 
 # A non-symlink and symlink install cannot share the same build tree safely.
+# Clean only the packages rebuilt here so the Autoware/CenterPoint install is
+# never removed by this script.
 if [[ "$SYMLINK_INSTALL" == true ]]; then
-  rm -rf build install log
+  echo "Cleaning selected package build/install directories..."
+  rm -rf \
+    build/nav_launcher build/nav_bag_control build/traversability_gridmap \
+    install/nav_launcher install/nav_bag_control install/traversability_gridmap
 fi
 
-colcon build --packages-select nav_launcher nav_bag_control traversability_gridmap
+build_args=(--packages-select nav_launcher nav_bag_control traversability_gridmap)
+if [[ "$SYMLINK_INSTALL" == true ]]; then
+  build_args+=(--symlink-install)
+fi
+colcon build "${build_args[@]}"

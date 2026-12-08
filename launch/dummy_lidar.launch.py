@@ -9,29 +9,34 @@ from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
 from nav_launcher.centerpoint_launch import create_centerpoint_actions
 
+
 def generate_launch_description():
     # Arguments
+    workspace_root = os.environ.get(
+        'NAV_TEST_WS_ROOT',
+        os.path.join(os.path.expanduser('~'), 'nav_test_ws'),
+    )
     pcd_path_arg = DeclareLaunchArgument(
         'pcd_path',
-        default_value='/home/willi/nav_test_ws/resources/frame_000016.pcd',
+        default_value=os.path.join(workspace_root, 'resources', 'frame_000016.pcd'),
         description='Path to .pcd pointcloud to publish'
     )
     pcd_path = LaunchConfiguration('pcd_path')
-    
+
     # Dummy Static Transforms
     tf_map_odom = Node(
-        package='tf2_ros', 
-        executable='static_transform_publisher', 
+        package='tf2_ros',
+        executable='static_transform_publisher',
         arguments=['0', '0', '0', '0', '0', '0', 'map', 'odom']
     )
     tf_odom_base = Node(
-        package='tf2_ros', 
-        executable='static_transform_publisher', 
+        package='tf2_ros',
+        executable='static_transform_publisher',
         arguments=['0', '0', '0', '0', '0', '0', 'odom', 'base_link']
     )
     tf_base_os = Node(
-        package='tf2_ros', 
-        executable='static_transform_publisher', 
+        package='tf2_ros',
+        executable='static_transform_publisher',
         arguments=['0', '0', '0.6', '0', '0', '0', 'base_link', 'os_sensor']
     )
     tf_base_footprint = Node(
@@ -39,7 +44,7 @@ def generate_launch_description():
         executable='static_transform_publisher',
         arguments=['0', '0', '0', '0', '0', '0', 'base_link', 'base_footprint']
     )
-    
+
     # Convert generic point cloud into Autoware PointXYZIRC.
     xyzirc_converter = Node(
         package='nav_launcher',
@@ -73,7 +78,7 @@ def generate_launch_description():
             'output_frame': 'base_link'
         }]
     )
-    
+
     # Traversability Map
     traversability_node = Node(
         package='traversability_gridmap',
@@ -86,7 +91,8 @@ def generate_launch_description():
     )
 
     # Nav2 Stack
-    nav2_params_path = os.path.join(get_package_share_directory('nav_launcher'), 'config', 'nav2_params.yaml')
+    nav2_params_path = os.path.join(
+        get_package_share_directory('nav_launcher'), 'config', 'nav2_params.yaml')
     nav2_launch_dir = os.path.join(get_package_share_directory('nav2_bringup'), 'launch')
     nav2_node = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(os.path.join(nav2_launch_dir, 'navigation_launch.py')),
@@ -95,19 +101,19 @@ def generate_launch_description():
             'params_file': nav2_params_path
         }.items()
     )
-    
+
     # Rviz
     rviz_config_file = PathJoinSubstitution(
-        [FindPackageShare("nav_launcher"), "rviz", "config.rviz"]
+        [FindPackageShare('nav_launcher'), 'rviz', 'config.rviz']
     )
     rviz_node = Node(
-        package="rviz2",
-        executable="rviz2",
-        name="rviz2",
-        output="screen",
-        arguments=["-d", rviz_config_file],
+        package='rviz2',
+        executable='rviz2',
+        name='rviz2',
+        output='screen',
+        arguments=['-d', rviz_config_file],
     )
-    
+
     # Dummy Lidar
     dummy_lidar_node = Node(
         package='pcl_ros',

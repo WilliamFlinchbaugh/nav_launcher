@@ -5,8 +5,8 @@
 set -euo pipefail
 
 ROS_DISTRO="${ROS_DISTRO:-jazzy}"
-AUTOWARE_META_ROOT="$HOME/nav_test_ws/src/autoware"
-WS_ROOT="$HOME/nav_test_ws"
+WS_ROOT="${NAV_TEST_WS_ROOT:-$HOME/nav_test_ws}"
+AUTOWARE_META_ROOT="$WS_ROOT/src/autoware"
 DO_ROSDEP=true
 DO_TENSORRT_CHECK=true
 
@@ -19,7 +19,8 @@ for arg in "$@"; do
 Usage: install_autoware_lidar_centerpoint.sh [--skip-rosdep] [--skip-tensorrt-check]
 
 Clones the Autoware meta workspace and its repositories and builds autoware_lidar_centerpoint.
-Set SKIP_TENSORRT_CHECK=1 to skip the TensorRT detection check.
+Use --skip-tensorrt-check if TensorRT is installed but not detected.
+Set NAV_TEST_WS_ROOT to use a workspace other than ~/nav_test_ws.
 EOF
       exit 0 ;;
     *) echo "Unknown option: $arg" >&2; exit 2 ;;
@@ -50,7 +51,7 @@ For Autoware, install CUDA, cuDNN, and TensorRT using NVIDIA or the Autoware Ans
   cd autoware
   bash ansible/scripts/install-ansible.sh
   ansible-galaxy collection install -f -r ansible-galaxy-requirements.yaml
-  ansible-playbook autoware.dev_env.install_dev_env --tags tensorrt
+  ansible-playbook autoware.dev_env.install_dev_env --tags nvidia --ask-become-pass
 
 If your TensorRT is installed but not in the ld.cache, rerun with --skip-tensorrt-check.
 EOF

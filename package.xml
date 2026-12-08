@@ -8,7 +8,9 @@
   <license>TODO: License declaration</license>
 
   <exec_depend>tf2_ros</exec_depend>
+  <exec_depend>tf2_geometry_msgs</exec_depend>
   <exec_depend>nav_bag_control</exec_depend>
+  <exec_depend>nav2_rviz_plugins</exec_depend>
   <exec_depend>rviz2</exec_depend>
   <exec_depend>pcl_ros</exec_depend>
   <exec_depend>pointcloud_to_laserscan</exec_depend>

@@ -14,11 +14,7 @@ from launch.launch_description_sources import (
     FrontendLaunchDescriptionSource,
     PythonLaunchDescriptionSource,
 )
-from launch.substitutions import (
-    EnvironmentVariable,
-    LaunchConfiguration,
-    PathJoinSubstitution,
-)
+from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
 
@@ -27,17 +23,20 @@ def _centerpoint_launch(context):
     model_path = LaunchConfiguration('model_path').perform(context)
     build_only = LaunchConfiguration('build_only').perform(context)
 
-    onnx_files = [
+    required_files = [
         os.path.join(model_path, 'pts_voxel_encoder.onnx'),
         os.path.join(model_path, 'pts_backbone_neck_head.onnx'),
+        os.path.join(model_path, 'ml_package.param.yaml'),
+        os.path.join(model_path, 'detection_class_remapper.param.yaml'),
     ]
-    if not all(os.path.isfile(path) for path in onnx_files):
+    if not all(os.path.isfile(path) for path in required_files):
         return [
             LogInfo(
                 msg=(
-                    'CenterPoint is disabled because one or more ONNX files were not '
-                    f'found in {model_path}. Expected pts_voxel_encoder.onnx and '
-                    'pts_backbone_neck_head.onnx.'
+                    'CenterPoint is disabled because one or more required model files '
+                    f'were not found in {model_path}. Expected pts_voxel_encoder.onnx, '
+                    'pts_backbone_neck_head.onnx, ml_package.param.yaml, and '
+                    'detection_class_remapper.param.yaml.'
                 ),
             )
         ]
@@ -90,9 +89,11 @@ def _centerpoint_launch(context):
 
 def create_centerpoint_actions():
     """Return launch args and nodes/actions for optional CenterPoint visualization."""
-    model_path = PathJoinSubstitution(
-        [EnvironmentVariable('HOME'), 'nav_test_ws', 'resources', 'centerpoint']
+    workspace_root = os.environ.get(
+        'NAV_TEST_WS_ROOT',
+        os.path.join(os.path.expanduser('~'), 'nav_test_ws'),
     )
+    model_path = os.path.join(workspace_root, 'resources', 'centerpoint')
     use_centerpoint = LaunchConfiguration('use_centerpoint')
 
     try:

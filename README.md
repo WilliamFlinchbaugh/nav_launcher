@@ -249,9 +249,12 @@ In RViz, the `MarkerArray` display should use
 
 ## Troubleshooting
 
-- **CenterPoint is disabled:** one or both ONNX files are missing, or
-  `autoware_lidar_centerpoint` was not built/sourced. Check
-  `~/nav_test_ws/resources/centerpoint/`, run the installer, then source
+- **CenterPoint is disabled:** required model files are missing, or
+  `autoware_lidar_centerpoint` was not built/sourced. Check for
+  `pts_voxel_encoder.onnx`, `pts_backbone_neck_head.onnx`,
+  `ml_package.param.yaml`, and `detection_class_remapper.param.yaml` under
+  `${NAV_TEST_WS_ROOT:-$HOME/nav_test_ws}/resources/centerpoint/`, run the
+  installer, then source
   `install/setup.bash`.
 - **`nvidia-smi` works but detection fails:** CUDA/cuDNN/TensorRT is incomplete.
   Verify with `ldconfig -p | grep -E 'libnvinfer|libcudnn'` and rebuild the
@@ -262,5 +265,5 @@ In RViz, the `MarkerArray` display should use
   `/opt/ros/jazzy/setup.bash` and `~/nav_test_ws/install/setup.bash`.
 - **Detections are empty:** confirm the detections topic exists, the cloud has
   the fields CenterPoint expects, and the TensorRT engines match this machine.
-- **Paths are wrong after moving the workspace:** the workspace path is
-  hard-coded as `~/nav_test_ws` in the launch files and scripts.
+- **Paths are wrong after moving the workspace:** the scripts and launch
+  defaults use `~/nav_test_ws`; set `NAV_TEST_WS_ROOT` to relocate the workspace.
