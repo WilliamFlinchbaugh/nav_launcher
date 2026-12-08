@@ -1,11 +1,13 @@
 import os
+
+from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import IncludeLaunchDescription
+from launch.launch_description_sources import AnyLaunchDescriptionSource, PythonLaunchDescriptionSource
 from launch.substitutions import PathJoinSubstitution
 from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
-from launch.launch_description_sources import PythonLaunchDescriptionSource, AnyLaunchDescriptionSource
-from ament_index_python.packages import get_package_share_directory
+from nav_launcher.centerpoint_launch import create_centerpoint_actions
 
 def generate_launch_description():
     # Dummy Static Transforms
@@ -30,6 +32,18 @@ def generate_launch_description():
         arguments=['0', '0', '0', '0', '0', '0', 'base_link', 'base_footprint']
     )
     
+    # Convert generic point cloud into Autoware PointXYZIRC.
+    xyzirc_converter = Node(
+        package='nav_launcher',
+        executable='pointcloud_xyzirc_converter',
+        name='pointcloud_xyzirc_converter',
+        output='screen',
+        parameters=[{
+            'input_topic': '/ouster/points_filtered_raw',
+            'output_topic': '/ouster/points_filtered',
+        }]
+    )
+
     # CropBox Filter
     crop_box_filter = Node(
         package='pcl_ros',
@@ -37,7 +51,7 @@ def generate_launch_description():
         name='crop_box',
         remappings=[
             ('input', '/ouster/points'),
-            ('output', '/ouster/points_filtered')
+            ('output', '/ouster/points_filtered_raw')
         ],
         parameters=[{
             'min_x': -0.5,
@@ -47,8 +61,8 @@ def generate_launch_description():
             'min_z': -2.0,
             'max_z': 2.0,
             'negative': True,
-            'input_frame': 'os_sensor',
-            'output_frame': 'os_sensor'
+            'input_frame': 'base_link',
+            'output_frame': 'base_link'
         }]
     )
     
@@ -96,14 +110,19 @@ def generate_launch_description():
         }.items()
     )
 
+    centerpoint_args, centerpoint_actions = create_centerpoint_actions()
+
     return LaunchDescription([
+        *centerpoint_args,
         tf_map_odom,
         tf_odom_base,
         tf_base_os,
         tf_base_footprint,
+        xyzirc_converter,
         crop_box_filter,
         traversability_node,
         rviz_node,
         nav2_node,
-        ouster_node
+        ouster_node,
+        *centerpoint_actions
     ])
