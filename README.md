@@ -1,182 +1,266 @@
 # nav_launcher
 
-ROS 2 launch package for the Ouster/Nav2 visualization stack. Both
-`ouster.launch.py` and `dummy_lidar.launch.py` now contain an optional
-Autoware CenterPoint integration for visualization only:
+Launch files and RViz tools for the Ouster/Nav2/Autoware visualization stack. The
+stack publishes a LiDAR cloud, filters and converts it for CenterPoint, runs
+Nav2 and traversability, and shows the result in RViz.
 
-- input: `/ouster/points_filtered`
-- detections: `/perception/object_recognition/detection/objects` (Autoware `DetectedObjects`)
-- RViz markers: `/perception/detection_markers`
+Pipeline:
 
-## Model files
-
-The ONNX model files and parameters are expected at
-`~/nav_test_ws/resources/centerpoint/`. Override the location with
-`model_path:=...` on either launch script.
-
-## Installing the Autoware CenterPoint package
-
-This workspace has no general internet access, so the package was not cloned
-here. On a network-connected host run:
-
-```bash
-~/nav_test_ws/src/nav_launcher/scripts/install_autoware_lidar_centerpoint.sh
+```text
+/ouster/points
+  -> crop box
+  -> /ouster/points_filtered_raw
+  -> PointXYZIRC converter
+  -> /ouster/points_filtered
+  -> CenterPoint -> /perception/object_recognition/detection/objects
+                  -> /perception/detection_markers (RViz MarkerArray)
 ```
 
-The script imports the Autoware workspace, runs rosdep, and builds only
-`autoware_lidar_centerpoint` plus its dependencies. CenterPoint is not standalone;
-building only its package directory without the supporting Autoware
-message/utility packages will fail.
+## Before you launch
 
-The node needs CUDA and TensorRT. The installer checks for the TensorRT runtime
-and dev libraries. If it is installed in a nonstandard location, pass
-`--skip-tensorrt-check`.
-
-A common way to install the supported NVIDIA dependencies is from an Autoware
-meta checkout:
+Install and build the stack once. See `SETUP.md` for full host setup, CUDA, and
+TensorRT instructions.
 
 ```bash
-bash ansible/scripts/install-ansible.sh
-ansible-galaxy collection install -f -r ansible-galaxy-requirements.yaml
-ansible-playbook autoware.dev_env.install_dev_env
+source /opt/ros/jazzy/setup.bash
+cd ~/nav_test_ws
+bash src/nav_launcher/scripts/build_nav_stack.sh
 ```
 
-To install only the NVIDIA side when CUDA is already working, use the TensorRT
-tag or install the TensorRT development packages manually following the Autoware
-TensorRT role documentation. `nvidia-smi` only proves driver/GPU access; the
-CenterPoint C++ build also needs TensorRT development libraries/headers.
-
-## Quick NVIDIA checks
+If you want object detection, also install CenterPoint and build its TensorRT
+engines:
 
 ```bash
-nvidia-smi
-nvcc --version
-ldconfig -p | grep -E 'libnvinfer|libcudnn'
-python3 -c 'import tensorrt; print(tensorrt.__version__)'
-find /usr/local /usr/lib /opt -type f \
-  \( -name NvInfer.h -o -name 'libnvinfer.so*' \)
+bash src/nav_launcher/scripts/install_autoware_lidar_centerpoint.sh
+bash src/nav_launcher/scripts/build_centerpoint_engines.sh
 ```
 
-## Building detection engines
+Skip the CenterPoint steps on machines without a CUDA GPU, and launch with
+`use_centerpoint:=false`.
 
-After CenterPoint is installed and CUDA/TensorRT are working:
+Source both environments in every terminal used to launch or record:
 
 ```bash
-~/nav_test_ws/src/nav_launcher/scripts/build_centerpoint_engines.sh
+source /opt/ros/jazzy/setup.bash
+source ~/nav_test_ws/install/setup.bash
 ```
 
-This creates `pts_voxel_encoder.engine` and `pts_backbone_neck_head.engine`
-beside the ONNX files. You can also launch one of the visualization stacks with
-`build_only:=true`.
+## Launch modes
 
-## Running
+### 1. Dummy PCD cloud
+
+Publishes a sample PCD file as `/ouster/points` and starts the full stack.
 
 ```bash
-# Real sensor
-ros2 launch nav_launcher ouster.launch.py
+ros2 launch nav_launcher dummy_lidar.launch.py
+```
 
-# File replay
+Use a different cloud:
+
+```bash
 ros2 launch nav_launcher dummy_lidar.launch.py pcd_path:=/path/to/cloud.pcd
+```
 
-# Disable CenterPoint
-ros2 launch nav_launcher dummy_lidar.launch.py use_centerpoint:=false
+### 2. Live Ouster sensor
 
-# Ouster PCAP replay
+Set the sensor hostname and UDP settings in
+`src/nav_launcher/config/driver_params.yaml` first, then run:
+
+```bash
+ros2 launch nav_launcher ouster.launch.py
+```
+
+The checked-in driver config uses `sensor_hostname: 192.168.12.3` and
+`point_type: xyzir`.
+
+### 3. Ouster PCAP replay
+
+Replays a recorded Ouster capture through the same stack as the live sensor:
+
+```bash
 ros2 launch nav_launcher pcap.launch.py \
   pcap_path:=/path/to/recording.pcap \
   metadata_path:=/path/to/metadata.json
 ```
 
-## Ouster PCAP replay
-
-`pcap.launch.py` uses `ouster_ros/replay_pcap.launch.xml` to publish the PCAP as
-`/ouster/points`, so the converter, Nav2, traversability, CenterPoint, and RViz
-behave like the live sensor stack.
-
-- `pcap_path` is required.
-- `metadata_path` is required by `os_pcap`; it defaults to the PCAP path with a
-  `.json` extension.
-- `loop:=true` repeats the recording.
-- `play_delay:=2.0` delays playback so subscribers can start first.
-- `point_type:=xyzir` matches the live Ouster configuration. Use
-  `point_type:=original` if you want the converter to see calibrated
-  `reflectivity`.
-- `use_system_default_qos:=true` keeps replay subscribers reliable.
-
-The stock Ubuntu `ros-jazzy-ouster-ros` package may not include `os_pcap`. Build
-`ouster_ros` from source with PCAP support before using this launch:
+`metadata_path` can be omitted when the metadata file is named
+`recording.json` beside `recording.pcap`. Other useful options:
 
 ```bash
-sudo apt install -y libpcap-dev libtins-dev
+# Loop the recording and start playback sooner
+ros2 launch nav_launcher pcap.launch.py \
+  pcap_path:=/path/to/recording.pcap \
+  loop:=true play_delay:=1.0
 
-mkdir -p ~/nav_test_ws/src/ouster_ros_src
-git clone -b ros2 --recurse-submodules \
-  https://github.com/ouster-lidar/ouster-ros.git \
-  ~/nav_test_ws/src/ouster_ros_src
-cd ~/nav_test_ws
-colcon build --packages-select ouster_ros --cmake-args -DBUILD_PCAP=ON
-source install/setup.bash
-ros2 pkg executables ouster_ros | grep os_pcap
+# Publish calibrated reflectivity instead of the xyzir profile
+ros2 launch nav_launcher pcap.launch.py \
+  pcap_path:=/path/to/recording.pcap point_type:=original
 ```
 
-The launch reports a clear error if the installed `ouster_ros` lacks `os_pcap`.
+PCAP replay requires the `os_pcap` executable. If the launch reports that it is
+missing, rebuild `ouster_ros` with `-DBUILD_PCAP=ON` as described in `SETUP.md`.
 
-## Recording and replaying bags from RViz
+### 4. Replay a recorded ROS 2 bag
 
-The RViz configuration includes a **Bag Control** panel built by
-`nav_bag_control`. It is designed for operators who do not use a terminal.
-
-1. Launch a stack normally, for example `ros2 launch nav_launcher ouster.launch.py`.
-2. In RViz, choose **Ouster point cloud only** or **All topics** under **Record a new bag**.
-3. Press **Start Recording** and **Stop Recording**. Bags are saved in
-   `~/nav_test_ws/bags/`.
-4. Select a bag and choose a replay mode:
-   - **Play in this window** sends the bag to the currently running system.
-   - **Open full-system replay** starts Nav2, traversability, CenterPoint, RViz,
-     and playback in a new window.
-   - **Open RViz-only replay** starts RViz and playback without the processing nodes.
-
-RViz-only replay uses `rviz/replay.rviz`, which shows the recorded raw cloud and
-hides the processed cloud. This avoids drawing two overlapping point clouds in
-the same view.
-
-The panel is built by `bash src/nav_launcher/scripts/build_nav_stack.sh` together
-with `nav_launcher` and `traversability_gridmap`.
-
-## RViz
-
-Add a `MarkerArray` display for `/perception/detection_markers` if you are not
-using the checked-in RViz configuration. The display should use the current
-fixed frame (`map`).
-
-## Intensity behavior
-
-The XYZIRC converter writes Autoware's 8-bit `intensity` field. By default it
-prefers the Ouster `reflectivity` field when present because it is already a
-calibrated 0-255 value. If only `intensity` exists, it auto-scales once per
-recording: normalized 0-1 values map to 0-255, while wider raw signal values
-are scaled to the observed range. The scale is locked after the first valid
-frame so colors do not flicker frame to frame.
-
-Override the behavior on the converter node with:
+Start a complete stack and play a bag through it:
 
 ```bash
-ros2 run nav_launcher pointcloud_xyzirc_converter --ros-args \
-  -p intensity_source:=intensity \
-  -p intensity_scale:=0.25
+ros2 launch nav_launcher replay.launch.py \
+  bag_path:=$HOME/nav_test_ws/bags/my_bag \
+  mode:=full
 ```
 
-`intensity_source` accepts `auto`, `intensity`, or `reflectivity`. A positive
-`intensity_scale` disables auto-scaling and applies the given multiplier.
+Start only RViz and play the bag without Nav2, traversability, or CenterPoint:
 
-The default Ouster `xyzir` profile contains raw `intensity` but not
-`reflectivity`; the converter auto-scales that field. To use calibrated
-reflectivity directly, select an Ouster point type that publishes it.
+```bash
+ros2 launch nav_launcher replay.launch.py \
+  bag_path:=$HOME/nav_test_ws/bags/my_bag \
+  mode:=visualize
+```
 
-## Cloud-field caveat
+Replay options:
 
-CenterPoint expects a four-feature cloud (commonly `x,y,z,intensity` plus return
-channel in Autoware versions). The Ouster driver is currently set to `xyzir`,
-and some replay PCDs only include `x,y,z` or `x,y,z,intensity,reflectivity`. If
-the voxelization node reports missing fields, either select an Ouster point type
-that includes the required fields or preprocess the cloud before CenterPoint.
+| Argument | Default | Purpose |
+| --- | --- | --- |
+| `bag_path` | required | Bag directory containing `metadata.yaml` |
+| `mode` | `visualize` | `full` runs the processing stack; `visualize` only displays |
+| `rate` | `1.0` | Playback speed multiplier |
+| `use_sim_time` | `true` | Use the bag clock for replay timing |
+| `launch_rviz` | `true` | Start an RViz window |
+| `use_centerpoint` | `true` | Enable CenterPoint in `full` mode |
+
+### 5. Disable CenterPoint
+
+Use this on a low-power machine or when TensorRT/models are unavailable. It also
+disables the RViz marker converter.
+
+```bash
+ros2 launch nav_launcher ouster.launch.py use_centerpoint:=false
+ros2 launch nav_launcher dummy_lidar.launch.py use_centerpoint:=false
+```
+
+## Common launch arguments
+
+All launch files accept the CenterPoint arguments:
+
+| Argument | Default | Purpose |
+| --- | --- | --- |
+| `use_centerpoint` | `true` | Enable CenterPoint and detection markers |
+| `pointcloud_topic` | `/ouster/points_filtered` | Input cloud for CenterPoint |
+| `detections_topic` | `/perception/object_recognition/detection/objects` | Detection output |
+| `model_path` | `~/nav_test_ws/resources/centerpoint` | ONNX and parameter files |
+| `build_only` | `false` | Build TensorRT engines and exit without inferring |
+
+Example override:
+
+```bash
+ros2 launch nav_launcher dummy_lidar.launch.py \
+  model_path:=/data/centerpoint \
+  pointcloud_topic:=/ouster/points_filtered
+```
+
+## Record and replay bags
+
+### From the RViz Bag Control panel
+
+The checked-in `config.rviz` includes a **Bag Control** panel. Start RViz with
+any normal stack (`dummy_lidar`, `ouster`, `pcap`, or `replay.launch.py`
+`mode:=full`), and make sure that terminal was sourced as shown above.
+
+To record:
+
+1. Choose **Ouster point cloud only** (`/ouster/points`) or **All topics**
+   (every non-hidden topic).
+2. Press **Start Recording**, then **Stop Recording** when done.
+3. Bags are written to `~/nav_test_ws/bags/<preset>_<timestamp>`.
+
+To replay:
+
+1. Select a bag (or use **Browse...** for a bag outside the default folder).
+2. Choose a replay mode:
+   - **Play in this window** plays the bag into the currently running stack.
+   - **Open full-system replay** starts Nav2, traversability, CenterPoint,
+     RViz, and playback in a new window.
+   - **Open RViz-only replay** starts RViz and playback without processing.
+3. Press **Start Replay**, then **Stop Replay** when done.
+
+Recording and replaying cannot run at the same time from the panel. **Play in
+this window** expects a stack running on wall time (the normal dummy, Ouster,
+or PCAP stack); use the full-system replay option to replay with the bag clock.
+A full-system bag contains the extra data needed by `mode:=full`.
+
+### From a terminal
+
+Record only the LiDAR cloud:
+
+```bash
+mkdir -p ~/nav_test_ws/bags
+ros2 bag record -o ~/nav_test_ws/bags/cloud_bag /ouster/points
+```
+
+Record every non-hidden topic for full-system replay:
+
+```bash
+ros2 bag record --all-topics -o ~/nav_test_ws/bags/full_bag
+```
+
+Inspect a recording:
+
+```bash
+ros2 bag info ~/nav_test_ws/bags/cloud_bag
+```
+
+Play a bag into an already running stack:
+
+```bash
+ros2 bag play ~/nav_test_ws/bags/cloud_bag
+```
+
+Play a bag with its own processing stack or RViz-only view:
+
+```bash
+ros2 launch nav_launcher replay.launch.py \
+  bag_path:=$HOME/nav_test_ws/bags/full_bag mode:=full
+
+ros2 launch nav_launcher replay.launch.py \
+  bag_path:=$HOME/nav_test_ws/bags/cloud_bag mode:=visualize
+```
+
+## Verify the running stack
+
+Important topics:
+
+| Topic | Contents |
+| --- | --- |
+| `/ouster/points` | Raw dummy, Ouster, PCAP, or bag cloud |
+| `/ouster/points_filtered_raw` | Crop-box-filtered cloud |
+| `/ouster/points_filtered` | `PointXYZIRC` cloud used by CenterPoint |
+| `/perception/object_recognition/detection/objects` | Autoware detections |
+| `/perception/detection_markers` | RViz marker array |
+
+```bash
+ros2 topic list
+ros2 topic hz /ouster/points
+ros2 topic echo --once /perception/object_recognition/detection/objects
+```
+
+In RViz, the `MarkerArray` display should use
+`/perception/detection_markers` and the current fixed frame (`map`).
+
+## Troubleshooting
+
+- **CenterPoint is disabled:** one or both ONNX files are missing, or
+  `autoware_lidar_centerpoint` was not built/sourced. Check
+  `~/nav_test_ws/resources/centerpoint/`, run the installer, then source
+  `install/setup.bash`.
+- **`nvidia-smi` works but detection fails:** CUDA/cuDNN/TensorRT is incomplete.
+  Verify with `ldconfig -p | grep -E 'libnvinfer|libcudnn'` and rebuild the
+  engines with `build_centerpoint_engines.sh`.
+- **`os_pcap` is missing:** the installed `ouster_ros` was built without PCAP
+  support. Rebuild it with `-DBUILD_PCAP=ON`.
+- **Bag Control cannot find ROS 2:** launch RViz from a terminal that has sourced
+  `/opt/ros/jazzy/setup.bash` and `~/nav_test_ws/install/setup.bash`.
+- **Detections are empty:** confirm the detections topic exists, the cloud has
+  the fields CenterPoint expects, and the TensorRT engines match this machine.
+- **Paths are wrong after moving the workspace:** the workspace path is
+  hard-coded as `~/nav_test_ws` in the launch files and scripts.
