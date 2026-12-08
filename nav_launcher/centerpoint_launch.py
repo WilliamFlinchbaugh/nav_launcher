@@ -90,8 +90,8 @@ def _centerpoint_launch(context):
 def create_centerpoint_actions():
     """Return launch args and nodes/actions for optional CenterPoint visualization."""
     workspace_root = os.environ.get(
-        'NAV_TEST_WS_ROOT',
-        os.path.join(os.path.expanduser('~'), 'nav_test_ws'),
+        'OUSTER_NAV_TOOLS_WS_ROOT',
+        os.path.join(os.path.expanduser('~'), 'ouster_nav_tools_ws'),
     )
     model_path = os.path.join(workspace_root, 'resources', 'centerpoint')
     use_centerpoint = LaunchConfiguration('use_centerpoint')

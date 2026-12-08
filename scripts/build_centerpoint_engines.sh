@@ -3,7 +3,7 @@
 set -euo pipefail
 
 ROS_DISTRO="${ROS_DISTRO:-jazzy}"
-WS_ROOT="${NAV_TEST_WS_ROOT:-$HOME/nav_test_ws}"
+WS_ROOT="${OUSTER_NAV_TOOLS_WS_ROOT:-$HOME/ouster_nav_tools_ws}"
 MODEL_PATH="${1:-$WS_ROOT/resources/centerpoint}"
 
 for required in \

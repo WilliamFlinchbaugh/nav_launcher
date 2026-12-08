@@ -13,8 +13,8 @@ from nav_launcher.centerpoint_launch import create_centerpoint_actions
 def generate_launch_description():
     # Arguments
     workspace_root = os.environ.get(
-        'NAV_TEST_WS_ROOT',
-        os.path.join(os.path.expanduser('~'), 'nav_test_ws'),
+        'OUSTER_NAV_TOOLS_WS_ROOT',
+        os.path.join(os.path.expanduser('~'), 'ouster_nav_tools_ws'),
     )
     pcd_path_arg = DeclareLaunchArgument(
         'pcd_path',

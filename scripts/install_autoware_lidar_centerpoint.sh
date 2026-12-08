@@ -5,7 +5,7 @@
 set -euo pipefail
 
 ROS_DISTRO="${ROS_DISTRO:-jazzy}"
-WS_ROOT="${NAV_TEST_WS_ROOT:-$HOME/nav_test_ws}"
+WS_ROOT="${OUSTER_NAV_TOOLS_WS_ROOT:-$HOME/ouster_nav_tools_ws}"
 AUTOWARE_META_ROOT="$WS_ROOT/src/autoware"
 DO_ROSDEP=true
 DO_TENSORRT_CHECK=true
@@ -20,7 +20,7 @@ Usage: install_autoware_lidar_centerpoint.sh [--skip-rosdep] [--skip-tensorrt-ch
 
 Clones the Autoware meta workspace and its repositories and builds autoware_lidar_centerpoint.
 Use --skip-tensorrt-check if TensorRT is installed but not detected.
-Set NAV_TEST_WS_ROOT to use a workspace other than ~/nav_test_ws.
+Set OUSTER_NAV_TOOLS_WS_ROOT to use a workspace other than ~/ouster_nav_tools_ws.
 EOF
       exit 0 ;;
     *) echo "Unknown option: $arg" >&2; exit 2 ;;

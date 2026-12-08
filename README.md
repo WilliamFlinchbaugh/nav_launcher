@@ -23,7 +23,7 @@ TensorRT instructions.
 
 ```bash
 source /opt/ros/jazzy/setup.bash
-cd ~/nav_test_ws
+cd ~/ouster_nav_tools_ws
 bash src/nav_launcher/scripts/build_nav_stack.sh
 ```
 
@@ -42,7 +42,7 @@ Source both environments in every terminal used to launch or record:
 
 ```bash
 source /opt/ros/jazzy/setup.bash
-source ~/nav_test_ws/install/setup.bash
+source ~/ouster_nav_tools_ws/install/setup.bash
 ```
 
 ## Launch modes
@@ -106,7 +106,7 @@ Start a complete stack and play a bag through it:
 
 ```bash
 ros2 launch nav_launcher replay.launch.py \
-  bag_path:=$HOME/nav_test_ws/bags/my_bag \
+  bag_path:=$HOME/ouster_nav_tools_ws/bags/my_bag \
   mode:=full
 ```
 
@@ -114,7 +114,7 @@ Start only RViz and play the bag without Nav2, traversability, or CenterPoint:
 
 ```bash
 ros2 launch nav_launcher replay.launch.py \
-  bag_path:=$HOME/nav_test_ws/bags/my_bag \
+  bag_path:=$HOME/ouster_nav_tools_ws/bags/my_bag \
   mode:=visualize
 ```
 
@@ -148,7 +148,7 @@ All launch files accept the CenterPoint arguments:
 | `use_centerpoint` | `true` | Enable CenterPoint and detection markers |
 | `pointcloud_topic` | `/ouster/points_filtered` | Input cloud for CenterPoint |
 | `detections_topic` | `/perception/object_recognition/detection/objects` | Detection output |
-| `model_path` | `~/nav_test_ws/resources/centerpoint` | ONNX and parameter files |
+| `model_path` | `~/ouster_nav_tools_ws/resources/centerpoint` | ONNX and parameter files |
 | `build_only` | `false` | Build TensorRT engines and exit without inferring |
 
 Example override:
@@ -172,7 +172,7 @@ To record:
 1. Choose **Ouster point cloud only** (`/ouster/points`) or **All topics**
    (every non-hidden topic).
 2. Press **Start Recording**, then **Stop Recording** when done.
-3. Bags are written to `~/nav_test_ws/bags/<preset>_<timestamp>`.
+3. Bags are written to `~/ouster_nav_tools_ws/bags/<preset>_<timestamp>`.
 
 To replay:
 
@@ -194,36 +194,36 @@ A full-system bag contains the extra data needed by `mode:=full`.
 Record only the LiDAR cloud:
 
 ```bash
-mkdir -p ~/nav_test_ws/bags
-ros2 bag record -o ~/nav_test_ws/bags/cloud_bag /ouster/points
+mkdir -p ~/ouster_nav_tools_ws/bags
+ros2 bag record -o ~/ouster_nav_tools_ws/bags/cloud_bag /ouster/points
 ```
 
 Record every non-hidden topic for full-system replay:
 
 ```bash
-ros2 bag record --all-topics -o ~/nav_test_ws/bags/full_bag
+ros2 bag record --all-topics -o ~/ouster_nav_tools_ws/bags/full_bag
 ```
 
 Inspect a recording:
 
 ```bash
-ros2 bag info ~/nav_test_ws/bags/cloud_bag
+ros2 bag info ~/ouster_nav_tools_ws/bags/cloud_bag
 ```
 
 Play a bag into an already running stack:
 
 ```bash
-ros2 bag play ~/nav_test_ws/bags/cloud_bag
+ros2 bag play ~/ouster_nav_tools_ws/bags/cloud_bag
 ```
 
 Play a bag with its own processing stack or RViz-only view:
 
 ```bash
 ros2 launch nav_launcher replay.launch.py \
-  bag_path:=$HOME/nav_test_ws/bags/full_bag mode:=full
+  bag_path:=$HOME/ouster_nav_tools_ws/bags/full_bag mode:=full
 
 ros2 launch nav_launcher replay.launch.py \
-  bag_path:=$HOME/nav_test_ws/bags/cloud_bag mode:=visualize
+  bag_path:=$HOME/ouster_nav_tools_ws/bags/cloud_bag mode:=visualize
 ```
 
 ## Verify the running stack
@@ -253,7 +253,7 @@ In RViz, the `MarkerArray` display should use
   `autoware_lidar_centerpoint` was not built/sourced. Check for
   `pts_voxel_encoder.onnx`, `pts_backbone_neck_head.onnx`,
   `ml_package.param.yaml`, and `detection_class_remapper.param.yaml` under
-  `${NAV_TEST_WS_ROOT:-$HOME/nav_test_ws}/resources/centerpoint/`, run the
+  `${OUSTER_NAV_TOOLS_WS_ROOT:-$HOME/ouster_nav_tools_ws}/resources/centerpoint/`, run the
   installer, then source
   `install/setup.bash`.
 - **`nvidia-smi` works but detection fails:** CUDA/cuDNN/TensorRT is incomplete.
@@ -262,8 +262,8 @@ In RViz, the `MarkerArray` display should use
 - **`os_pcap` is missing:** the installed `ouster_ros` was built without PCAP
   support. Rebuild it with `-DBUILD_PCAP=ON`.
 - **Bag Control cannot find ROS 2:** launch RViz from a terminal that has sourced
-  `/opt/ros/jazzy/setup.bash` and `~/nav_test_ws/install/setup.bash`.
+  `/opt/ros/jazzy/setup.bash` and `~/ouster_nav_tools_ws/install/setup.bash`.
 - **Detections are empty:** confirm the detections topic exists, the cloud has
   the fields CenterPoint expects, and the TensorRT engines match this machine.
 - **Paths are wrong after moving the workspace:** the scripts and launch
-  defaults use `~/nav_test_ws`; set `NAV_TEST_WS_ROOT` to relocate the workspace.
+  defaults use `~/ouster_nav_tools_ws`; set `OUSTER_NAV_TOOLS_WS_ROOT` to relocate the workspace.
